@@ -1,0 +1,8 @@
+__________________________________________________________________
+__________________________________________________________________
+
+disassemble the program with objdump and find the flag before the execution of the program
+
+The program encodes the flag, analyse the binary dynamically and find the new encoded flag 
+
+

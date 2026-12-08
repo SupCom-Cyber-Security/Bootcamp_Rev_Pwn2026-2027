@@ -1,0 +1,2 @@
+write a program that keeps adding 1000 to rax register 10 times
+now rewrite the program but it keeps on doing that infinetly

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>db, dw, dd, dq and the stack</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#edf0f4;--surface:#fff;--ink:#18212f;--muted:#566176;--line:#cfd6e0;--a:#2f6fe4;--b:#14946f;--c:#c98a0a;--d:#c73e68;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171f;--surface:#1a212c;--ink:#e8edf5;--muted:#98a3b5;--line:#2e3847;--a:#6ea2ff;--b:#3fcf9f;--c:#f0b84a;--d:#f07a9e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171f;--surface:#1a212c;--ink:#e8edf5;--muted:#98a3b5;--line:#2e3847;--a:#6ea2ff;--b:#3fcf9f;--c:#f0b84a;--d:#f07a9e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:clamp(2rem,5.5vw,3.3rem);line-height:1.04;letter-spacing:-.025em;font-weight:800;margin:0 0 14px;max-width:16ch}
+h2{font-size:1.2rem;font-weight:600;margin:40px 0 6px}
+p{margin:0 0 12px;max-width:62ch}
+.lead{color:var(--muted);font-size:1.08rem}
+.mono,code,.cell,.off,.code,.bytes,input,.res,.slot{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+.val{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 14px}
+.val label{font-weight:600}
+input{font-size:1rem;padding:8px 10px;width:15rem;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip,.seg{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 12px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem}
+.chip:hover,.seg:hover{border-color:var(--ink)}
+.seg[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.err{color:var(--d);min-height:1.4em;font-size:.92rem;margin:0}
+#rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(9rem,12rem) 1fr;gap:6px 16px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--k);border-radius:6px;padding:12px 14px}
+.row[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.code{font-size:1rem}.code b{color:var(--k);font-weight:600}
+.bar{height:14px;border-radius:3px;background:color-mix(in srgb,var(--k) 14%,var(--surface))}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--k)}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.9rem;color:var(--muted)}
+.meta strong{color:var(--ink);font-weight:600}
+.bytes{color:var(--ink)}
+.warn{grid-column:1/-1;color:var(--d);font-size:.9rem}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.strip{display:grid;column-gap:2px;width:max-content}
+.blk{margin-bottom:16px}
+.off{font-size:.72rem;color:var(--muted);text-align:center;padding-bottom:3px}
+.cell{text-align:center;padding:14px 0;font-size:1rem;font-weight:600;border-top:3px solid var(--k);background:color-mix(in srgb,var(--k) 22%,var(--surface));opacity:.5}
+.cell.read{opacity:1;box-shadow:inset 0 0 0 2px var(--ink)}
+.lab{padding:0 0 6px;font-size:.95rem}
+.lab b{color:var(--k)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+.res{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:0 0 10px;overflow-x:auto}
+.res .ins{font-size:1.05rem}.res .out{font-size:1.05rem;font-weight:600;margin-top:4px}
+.note{color:var(--muted);font-size:.92rem}
+/* stack */
+.stk{display:grid;gap:4px;min-width:36rem;margin:6px 0}
+.slot{display:grid;grid-template-columns:11rem 1fr 9rem;gap:10px;align-items:center}
+.sa{color:var(--muted);font-size:.8rem;text-align:right}
+.sv{padding:10px 12px;border:1px dashed var(--line);border-radius:4px;background:var(--surface);text-align:center;font-size:.9rem;color:var(--muted)}
+.sv.live{border:1px solid var(--line);border-left:6px solid var(--b);color:var(--ink);font-weight:600;background:color-mix(in srgb,var(--b) 14%,var(--surface))}
+.sv.stale{opacity:.5}
+.sm{font-weight:600;font-size:.85rem;color:var(--d)}
+.edge{font-size:.8rem;color:var(--muted);min-width:36rem}
+@media (max-width:560px){.row{grid-template-columns:1fr}main{padding-top:28px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Same number, four different sizes</h1>
+<p class="lead">In NASM, <code>db</code>, <code>dw</code>, <code>dd</code> and <code>dq</code> reserve 1, 2, 4 and 8 bytes. Change the value, pick a variable and a register, and watch which bytes move.</p>
+
+<div class="val">
+  <label for="v">Value stored in all four</label>
+  <input id="v" value="10" inputmode="text" autocomplete="off" spellcheck="false" aria-describedby="err">
+  <div class="chips" id="chips"></div>
+</div>
+<p class="err" id="err" role="status"></p>
+
+<h2>The four variables</h2>
+<p class="muted">Select one to use it below. Bars share one scale.</p>
+<div id="rows"></div>
+
+<h2>How they sit in memory</h2>
+<p class="muted">Each size gets its own row of bytes, drawn to scale. Offsets count from the start of that variable. Try <code>0x1122334455667788</code> above to see the byte order.</p>
+<div id="strips"></div>
+<p class="note">Bytes are stored lowest first (little-endian): <code>0x1122</code> sits in memory as <code>22 11</code>.</p>
+
+<h2>Read one back with a register</h2>
+<p class="muted">The register’s size decides how many bytes the <code>mov</code> loads, whatever the variable’s size.</p>
+<div class="ctl" role="group" aria-label="Register size" id="regs"></div>
+<div class="res" aria-live="polite"><div class="ins" id="ins"></div><div class="out" id="out"></div></div>
+<p id="why"></p>
+
+<h2>The stack: push and pop</h2>
+<p class="muted">The stack grows toward lower addresses. <code>rsp</code> always points at the top item. <code>push rax</code> moves <code>rsp</code> down 8 bytes and writes <code>rax</code> there; <code>pop rax</code> reads the top item into <code>rax</code> and moves <code>rsp</code> back up 8.</p>
+<div class="val">
+  <label for="rax">rax</label>
+  <input id="rax" value="0x1122" inputmode="text" autocomplete="off" spellcheck="false" aria-describedby="serr">
+  <button class="chip" type="button" id="push">push rax</button>
+  <button class="chip" type="button" id="pop">pop rax</button>
+  <button class="chip" type="button" id="sreset">reset</button>
+</div>
+<p class="err" id="serr" role="status"></p>
+<div class="res" aria-live="polite"><div class="ins" id="sins">Press push rax or pop rax.</div><div class="out" id="sout"></div></div>
+<div class="scroll">
+  <div class="edge">high addresses (bottom of the stack)</div>
+  <div class="stk" id="stk"></div>
+  <div class="edge">low addresses (stack grows this way)</div>
+</div>
+<p class="note">A popped value is not erased. It stays in memory, shown dimmed below, until a later push overwrites it.</p>
+</main>
+<script>
+const V=[
+ {n:"a",d:"db",s:1,o:0,k:"--a",max:"255"},
+ {n:"b",d:"dw",s:2,o:1,k:"--b",max:"65,535"},
+ {n:"c",d:"dd",s:4,o:3,k:"--c",max:"4,294,967,295"},
+ {n:"d",d:"dq",s:8,o:7,k:"--d",max:"18,446,744,073,709,551,615"}];
+const REGS=[[1,"al"],[2,"ax"],[4,"eax"],[8,"rax"]];
+const N=15, MAXV=(1n<<64n)-1n;
+let val=10n, shown="10", sel=0, rs=8;
+const $=s=>document.querySelector(s);
+const mask=n=>(1n<<BigInt(8*n))-1n;
+const hx=n=>n.toString(16).toUpperCase().padStart(2,"0");
+const bytesOf=(v,n)=>Array.from({length:n},(_,i)=>Number((v>>BigInt(8*i))&0xFFn));
+const plural=n=>n+" byte"+(n>1?"s":"");
+const join=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+
+const rowsEl=$("#rows"), rowRefs=[];
+V.forEach((v,i)=>{
+  const b=document.createElement("button");
+  b.className="row"; b.style.setProperty("--k","var("+v.k+")"); b.type="button";
+  b.innerHTML='<span class="code"><b>'+v.n+'</b> '+v.d+' <span class="lit"></span></span>'+
+   '<span class="bar"><i style="width:'+(v.s/8*100)+'%"></i></span>'+
+   '<span class="meta"><strong>'+plural(v.s)+'</strong><span>up to '+v.max+'</span><span>stored as <span class="bytes"></span></span></span>'+
+   '<span class="warn"></span>';
+  b.onclick=()=>{sel=i;render()};
+  rowsEl.appendChild(b);
+  rowRefs.push({b,lit:b.querySelector(".lit"),bytes:b.querySelector(".bytes"),warn:b.querySelector(".warn")});
+});
+
+const strips=$("#strips"), cells=[], capRefs=[];
+V.forEach(v=>{
+  const blk=document.createElement("div");blk.className="blk";blk.style.setProperty("--k","var("+v.k+")");
+  const l=document.createElement("div");l.className="lab";
+  l.innerHTML="<b>"+v.n+"</b> "+v.d+" <span class=\"cl\"></span>, "+plural(v.s);
+  capRefs.push(l.querySelector(".cl"));
+  const sc=document.createElement("div");sc.className="scroll";
+  const g=document.createElement("div");g.className="strip";g.style.gridTemplateColumns="repeat("+v.s+",56px)";
+  for(let j=0;j<v.s;j++){const e=document.createElement("div");e.className="off";e.textContent="+"+j;g.appendChild(e)}
+  for(let j=0;j<v.s;j++){const c=document.createElement("div");c.className="cell";g.appendChild(c);cells.push(c)}
+  sc.appendChild(g);blk.appendChild(l);blk.appendChild(sc);strips.appendChild(blk);
+});
+
+const regsEl=$("#regs");
+REGS.forEach(([n,name])=>{
+  const b=document.createElement("button");b.className="seg";b.type="button";b.textContent=name;b.dataset.n=n;
+  b.onclick=()=>{rs=n;render()};regsEl.appendChild(b);
+});
+["10","300","65536","0x1122334455667788"].forEach(t=>{
+  const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=t;
+  b.onclick=()=>{$("#v").value=t;parse(t)};$("#chips").appendChild(b);
+});
+
+function parse(t){
+  t=t.trim();
+  if(!/^(0x[0-9a-f]+|\d+)$/i.test(t)){$("#err").textContent="Enter a whole number, in decimal or as 0x followed by hex digits.";return}
+  const n=BigInt(t);
+  if(n>MAXV){$("#err").textContent="That’s bigger than 8 bytes can hold. Use a value up to 18,446,744,073,709,551,615.";return}
+  $("#err").textContent="";val=n;shown=t;render();
+}
+$("#v").addEventListener("input",e=>parse(e.target.value));
+
+function render(){
+  const mem=[];
+  V.forEach((v,i)=>{
+    const stored=val&mask(v.s), bs=bytesOf(stored,v.s), r=rowRefs[i];
+    bs.forEach(x=>mem.push(x));
+    capRefs[i].textContent=shown;
+    r.lit.textContent=shown;
+    r.bytes.textContent=bs.map(hx).join(" ");
+    r.b.setAttribute("aria-pressed",String(i===sel));
+    r.warn.textContent=val>mask(v.s)?shown+" doesn’t fit in "+plural(v.s)+". NASM warns and keeps only the low "+(v.s>1?v.s+" bytes":"byte")+".":"";
+  });
+  const v=V[sel], start=v.o, end=start+rs;
+  cells.forEach((c,i)=>{c.textContent=hx(mem[i]);c.classList.toggle("read",i>=start&&i<end)});
+  regsEl.querySelectorAll(".seg").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===rs)));
+  const rn=REGS.find(r=>r[0]===rs)[1];
+  const parts=[];for(let i=end-1;i>=start;i--)parts.push(hx(mem[i]));
+  $("#ins").textContent="mov "+rn+", ["+v.n+"]";
+  $("#out").textContent=rn+" = 0x"+parts.join("");
+  let why;
+  if(rs<v.s)why="It loads only the low "+rs+" of the "+v.s+" bytes of "+v.n+"; the rest is ignored.";
+  else if(rs===v.s)why="It loads exactly the bytes of "+v.n+".";
+  else{
+    const others=V.filter((x,i)=>i!==sel&&x.o<end&&x.o+x.s>start).map(x=>(x.o+x.s<=end?"":"part of ")+x.n);
+    why="It loads "+rs+" bytes starting at "+v.n+", but "+v.n+" is only "+plural(v.s)+", so it also takes in "+join(others)+".";
+  }
+  $("#why").textContent=why+" The outlined bytes in the rows above are the ones it reads.";
+}
+render();
+
+/* ---------- Stack ---------- */
+const SLOTS=6, TOP=0x7FFFFFFFE040n;
+let mem8=Array(SLOTS).fill(null), sp=0, rax=0x1122n;
+const hex64=n=>"0x"+n.toString(16).toUpperCase().padStart(16,"0");
+const stk=$("#stk"), slotRefs=[];
+for(let i=0;i<SLOTS;i++){
+  const d=document.createElement("div");d.className="slot";
+  d.innerHTML='<span class="sa"></span><span class="sv"></span><span class="sm"></span>';
+  stk.appendChild(d);
+  slotRefs.push({a:d.children[0],v:d.children[1],m:d.children[2]});
+}
+function renderStack(){
+  /* slot i (0 = highest address) lives at TOP - 8*(i+1); stack holds slots 0..sp-1 */
+  const rsp=TOP-BigInt(8*sp);
+  slotRefs.forEach((r,i)=>{
+    r.a.textContent="0x"+(TOP-BigInt(8*(i+1))).toString(16).toUpperCase();
+    const live=i<sp, has=mem8[i]!==null;
+    r.v.textContent=has?hex64(mem8[i]):"--";
+    r.v.className="sv"+(live?" live":has?" stale":"");
+    r.m.textContent=(sp>0&&i===sp-1)||(sp===0&&false)?"← rsp (top)":"";
+  });
+  if(sp===0)$("#sout").textContent="stack is empty, rsp = 0x"+TOP.toString(16).toUpperCase();
+  else $("#sout").textContent="rsp = 0x"+rsp.toString(16).toUpperCase()+",  rax = "+hex64(rax);
+}
+function parseRax(){
+  const t=$("#rax").value.trim();
+  if(!/^(0x[0-9a-f]+|\d+)$/i.test(t))return null;
+  const n=BigInt(t);return n>MAXV?null:n;
+}
+$("#push").onclick=()=>{
+  const n=parseRax();
+  if(n===null){$("#serr").textContent="Enter a whole number up to 8 bytes, in decimal or as 0x followed by hex digits.";return}
+  if(sp>=SLOTS){$("#serr").textContent="Stack full: this demo has "+SLOTS+" slots, and a real push past the limit would be a stack overflow.";return}
+  $("#serr").textContent="";rax=n;mem8[sp]=n;sp++;
+  $("#sins").textContent="push rax   ; rsp = rsp - 8, then [rsp] = rax";
+  renderStack();
+};
+$("#pop").onclick=()=>{
+  if(sp===0){$("#serr").textContent="Stack is empty: popping now would read memory that isn’t yours.";return}
+  $("#serr").textContent="";sp--;rax=mem8[sp];$("#rax").value=hex64(rax);
+  $("#sins").textContent="pop rax   ; rax = [rsp], then rsp = rsp + 8";
+  renderStack();
+};
+$("#sreset").onclick=()=>{
+  mem8=Array(SLOTS).fill(null);sp=0;$("#serr").textContent="";$("#sins").textContent="Press push rax or pop rax.";renderStack();
+};
+renderStack();
+</script>
+</body>
+</html>

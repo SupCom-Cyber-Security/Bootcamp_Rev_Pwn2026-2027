@@ -1,0 +1,16 @@
+solve:
+in this challenge we have values pushed to the stack 
+
+
+0x31c0043c4030ff0f
+0x4831d2b21c0f0548
+..
+..
+
+seems like a shellcode , let's try to execute it 
+
+using our script : runner.py 
+
+python runner.py '4831dbbb6d33217d5348bb31735f30773373305348bb6c633064316e675f5348bb5343327b7368336c534889e64831c0b0014831ff40b7014831d2b21c0f054831c0043c4030ff0f'
+
+and we get the flag : SC2{sh3llc0d1ng_1s_0w3s0m3!}

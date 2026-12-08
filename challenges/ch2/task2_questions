@@ -1,0 +1,17 @@
+Disassemble the program. Identify the three memory addresses whose values are loaded into RAX, RBX, and RCX before the first comparison. 
+
+What values are stored at these addresses?
+
+Set a breakpoint immediately before the first CMP instruction. What are the values of RAX, RBX, and RCX?
+
+Examine the flags after executing the first CMP. Which conditional jump is taken? (write the name of the label the program jumps to)
+
+What is the value of RAX immediately after the arithmetic operations in that branch? (sub and add)
+
+After the jump, identify the memory address where the program stores the immediate value 1.
+
+What gdb command can you use to verify that 1 is stored in that memory address  ? (call the author) 
+
+the program jumps to continue function, find out which branch it jumps to (euqla or not_equal)
+
+

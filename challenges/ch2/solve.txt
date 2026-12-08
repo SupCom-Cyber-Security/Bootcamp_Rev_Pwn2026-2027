@@ -1,0 +1,11 @@
+answers:
+1. 0x402000 0x402008  0x402010
+2. 0xf (15) 0x7 0x4
+3. rax            0xf                 15
+rbx            0x7                 7
+rcx            0x4                 4
+4. greater 
+5. 12
+6. 0x402028
+7. x/bx 0x402028
+8. not_equal

@@ -1,0 +1,24 @@
+Try to jump to "func" before "loop loop". What is the hex value of "rbx" at 
+the end?
+
+
+
+
+solve:
+edit the function loop : 
+
+loop: 
+	imul rbx, rbx
+	jmp func
+	loop loop
+
+then assemble & link .
+
+run using gdb, add a breakpoint at the end of program : break func
+
+inspect rbx : info registers $rbx
+
+
+flag : 0x4
+ 
+	

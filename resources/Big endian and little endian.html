@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Big endian and little endian</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{--bg:#f2f4f8;--surface:#fff;--ink:#1a2030;--muted:#586277;--line:#cfd6e0;--sat:65%;--lig:42%;--hot:#c73e68;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161e;--surface:#1b212c;--ink:#e9eef6;--muted:#9aa5b8;--line:#2e3747;--sat:70%;--lig:62%;--hot:#f07a9e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161e;--surface:#1b212c;--ink:#e9eef6;--muted:#9aa5b8;--line:#2e3747;--sat:70%;--lig:62%;--hot:#f07a9e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:40px 20px 72px}
+h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:0 0 14px}
+h2{font-size:1.25rem;font-weight:600;margin:44px 0 6px}
+p{margin:0 0 12px;max-width:64ch}
+.lead{color:var(--muted);font-size:1.1rem}
+.muted{color:var(--muted)}
+code,pre,input,.c,.seg,.chip,td.m{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+code{font-size:.92em}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:20px 0 6px}
+.ctl label,.ctl .l{font-weight:600}
+input{font-size:1rem;padding:8px 10px;width:17rem;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip,.seg{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 12px;font-size:.88rem}
+.chip:hover,.seg:hover{border-color:var(--ink)}
+.seg[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.group{display:flex;gap:6px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+:focus-visible{outline:3px solid #2f6fe4;outline-offset:2px}
+.err{color:var(--hot);min-height:1.4em;font-size:.92rem;margin:0}
+.lay{display:grid;grid-template-columns:12rem 1fr;gap:6px 18px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.who b{display:block;font-weight:600}
+.who span{color:var(--muted);font-size:.92rem}
+.scroll{overflow-x:auto;padding-bottom:4px}
+.cells{display:flex;gap:2px;width:max-content}
+.c{--k:hsl(calc(var(--i)*45) var(--sat) var(--lig));width:58px;text-align:center;display:flex;flex-direction:column;align-items:center;border-top:3px solid var(--k);background:color-mix(in srgb,var(--k) 22%,var(--surface));padding:4px 0 6px}
+.c .o{font-size:.7rem;color:var(--muted)}
+.c b{font-size:1.05rem;font-weight:600;padding:6px 0}
+.c .t{font-size:.72rem;font-weight:600;min-height:1.1em}
+.res{margin:12px 0 4px;font-size:1.05rem}
+.res strong{font-family:"JetBrains Mono",ui-monospace,monospace}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);font-size:.95rem;min-width:560px}
+th,td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);border-top:0}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font-size:.9rem;line-height:1.6;margin:0 0 12px}
+.fine{color:var(--muted);font-size:.9rem;margin-top:36px}
+@media (max-width:600px){.lay{grid-template-columns:1fr}main{padding-top:28px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Which end goes first?</h1>
+<p class="lead">A number that needs several bytes has to be stored one byte at a time. The byte with the biggest weight is the <b>most significant byte (MSB)</b>, the smallest is the <b>least significant byte (LSB)</b>. Endianness is just which one gets the lowest address.</p>
+
+<div class="ctl">
+  <label for="v">Value</label>
+  <input id="v" value="0x12345678" autocomplete="off" spellcheck="false" aria-describedby="err">
+  <div class="chips" id="chips"></div>
+</div>
+<div class="ctl"><span class="l" id="szl">Size</span><div class="group" id="size" role="group" aria-labelledby="szl"></div></div>
+<p class="err" id="err" role="status"></p>
+
+<h2>One value, two layouts</h2>
+<p class="muted">The same bytes keep the same color everywhere on this page, so you can follow them as they move.</p>
+<div class="lay"><div class="who"><b>As you write it</b><span>MSB on the left, LSB on the right</span></div><div class="scroll" id="written"></div></div>
+<div class="lay"><div class="who"><b>Big endian</b><span>MSB goes to the lowest address, the same order you write it</span></div><div class="scroll" id="big"></div></div>
+<div class="lay"><div class="who"><b>Little endian</b><span>LSB goes to the lowest address, so the order is reversed</span></div><div class="scroll" id="little"></div></div>
+
+<h2>When the writer and the reader disagree</h2>
+<p class="muted">Memory only holds bytes. It doesn’t remember which order they were written in, so the reader has to guess right.</p>
+<div class="ctl"><span class="l" id="wl">The writer stores it as</span><div class="group" id="wr" role="group" aria-labelledby="wl"></div></div>
+<div class="ctl"><span class="l" id="rl">The reader expects</span><div class="group" id="rd" role="group" aria-labelledby="rl"></div></div>
+<div class="lay"><div class="who"><b>In memory</b><span>what the writer left at +0, +1, …</span></div><div class="scroll" id="wmem"></div></div>
+<div class="lay"><div class="who"><b>What the reader gets</b><span>MSB on the left</span></div><div class="scroll" id="rres"></div></div>
+<p class="res" id="verdict" aria-live="polite"></p>
+
+<h2>Where you will meet each one</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Where</th><th scope="col">Byte order</th><th scope="col">What it means for you</th></tr></thead>
+<tbody>
+<tr><td>x86 and x86-64 CPUs</td><td>Little</td><td>A <code>dd</code> holding <code>0x12345678</code> sits in memory as <code>78 56 34 12</code>.</td></tr>
+<tr><td>ARM (Linux, Android, iOS)</td><td>Usually little</td><td>The hardware can be set either way, but almost every system runs little.</td></tr>
+<tr><td>TCP/IP headers</td><td>Big</td><td>Called network byte order. Programs convert with <code>htons</code> and <code>htonl</code>.</td></tr>
+<tr><td>PNG file integers</td><td>Big</td><td>Chunk lengths are stored big endian, so a hex dump reads left to right.</td></tr>
+<tr><td>pwntools <code>p32</code> / <code>p64</code></td><td>Little</td><td><code>p64(0x401136)</code> gives <code>36 11 40 00 00 00 00 00</code>, which is how an address must appear in a payload.</td></tr>
+</tbody></table></div>
+
+<h2>See it on x86 in gdb</h2>
+<pre>section .data
+    x dd 0x12345678</pre>
+<pre>(gdb) x/4xb &amp;x
+0x402000 &lt;x&gt;:  0x78  0x56  0x34  0x12
+
+(gdb) x/xw &amp;x
+0x402000 &lt;x&gt;:  0x12345678</pre>
+<p class="muted"><code>x/4xb</code> shows the four bytes in memory order. <code>x/xw</code> reads them as one 4-byte number, so gdb flips them back into the value you wrote.</p>
+
+<p class="fine">The names come from Gulliver’s Travels, where two nations go to war over which end of a boiled egg to crack.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let val=0x12345678n, size=4, wr="big", rd="little";
+const hx=n=>n.toString(16).toUpperCase().padStart(2,"0");
+const byteAt=(v,i)=>Number((v>>BigInt(8*i))&0xFFn);
+const fits=(v,n)=>v<(1n<<BigInt(8*n));
+const commas=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+const cell=(s,top,v,tag)=>'<div class="c" style="--i:'+s+'"><span class="o">'+top+'</span><b>'+hx(v)+'</b><span class="t">'+tag+'</span></div>';
+const tag=(s,n)=>s===n-1?"MSB":s===0?"LSB":"";
+const row=h=>'<div class="cells">'+h+'</div>';
+const sigOf=(order,p,n)=>order==="little"?p:n-1-p;
+
+function memory(order){
+  let h="";for(let p=0;p<size;p++){const s=sigOf(order,p,size);h+=cell(s,"+"+p,byteAt(val,s),tag(s,size))}
+  return row(h);
+}
+const setErr=t=>{$("#err").textContent=t};
+
+function render(){
+  const n=size;
+  let h="";for(let s=n-1;s>=0;s--)h+=cell(s,"byte "+s,byteAt(val,s),tag(s,n));
+  $("#written").innerHTML=row(h);
+  $("#big").innerHTML=memory("big");
+  $("#little").innerHTML=memory("little");
+  $("#wmem").innerHTML=memory(wr);
+  let r="",got=0n;
+  for(let s=n-1;s>=0;s--){
+    const p=sigOf(rd,s,n), orig=sigOf(wr,p,n), b=byteAt(val,orig);
+    got|=BigInt(b)<<BigInt(8*s);
+    r+=cell(orig,"byte "+s,b,tag(s,n));
+  }
+  $("#rres").innerHTML=row(r);
+  const hexs="0x"+Array.from({length:n},(_,i)=>hx(byteAt(got,n-1-i))).join("");
+  let msg;
+  if(got===val&&wr===rd)msg="Both sides use the same order, so the reader gets back <strong>"+hexs+"</strong>.";
+  else if(got===val)msg="The orders differ, but this value reads back the same because its bytes mirror each other. Try 0x12345678.";
+  else msg="The orders differ, so the reader gets <strong>"+hexs+"</strong> ("+commas(got.toString())+") instead of the value that was written.";
+  $("#verdict").innerHTML=msg;
+  ups.forEach(f=>f());
+}
+
+function seg(id,opts,get,set){
+  const el=$(id);
+  opts.forEach(([v,t])=>{const b=document.createElement("button");b.type="button";b.className="seg";b.textContent=t;b.dataset.v=v;b.onclick=()=>set(v);el.appendChild(b)});
+  return()=>el.querySelectorAll(".seg").forEach(b=>b.setAttribute("aria-pressed",String(String(get())===b.dataset.v)));
+}
+const ups=[
+  seg("#size",[[2,"2 bytes"],[4,"4 bytes"],[8,"8 bytes"]],()=>size,v=>{
+    if(!fits(val,v)){setErr("This value needs more than "+v+" bytes.");return}
+    setErr("");size=v;render()}),
+  seg("#wr",[["big","Big endian"],["little","Little endian"]],()=>wr,v=>{wr=v;render()}),
+  seg("#rd",[["big","Big endian"],["little","Little endian"]],()=>rd,v=>{rd=v;render()})
+];
+
+function parse(t){
+  t=t.trim();
+  if(!/^(0x[0-9a-f]+|\d+)$/i.test(t)){setErr("Enter a whole number, in decimal or as 0x followed by hex digits.");return}
+  const n=BigInt(t);
+  if(!fits(n,8)){setErr("That’s bigger than 8 bytes. Use a value up to 0xFFFFFFFFFFFFFFFF.");return}
+  setErr("");val=n;
+  const need=[2,4,8].find(k=>fits(n,k));
+  if(need>size)size=need;
+  render();
+}
+$("#v").addEventListener("input",e=>parse(e.target.value));
+["0x1234","0x12345678","0x401136","0x1122334455667788"].forEach(t=>{
+  const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=t;
+  b.onclick=()=>{$("#v").value=t;parse(t)};$("#chips").appendChild(b);
+});
+render();
+</script>
+</body>
+</html>

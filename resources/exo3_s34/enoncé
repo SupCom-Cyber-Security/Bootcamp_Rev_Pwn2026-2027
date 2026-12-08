@@ -1,0 +1,5 @@
+Exo 3:
+Push 10 and 20 onto the stack.
+Retrieve them into the rdi and rsi registers, respectively.
+Calculate their sum and store the result in rsi (using a single instruction).
+Push the result onto the stack.

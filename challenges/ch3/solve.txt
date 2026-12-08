@@ -1,0 +1,18 @@
+at the end of the loop func add :
+loop
+
+so it becomes
+
+loop:
+	imul rax,rax
+	loop
+
+
+run using gdb, add a breakpoint in loop: break loop
+
+then continue 5 times : continue
+
+inspect rax : info registers $rax
+
+flag : 
+	0x100000000

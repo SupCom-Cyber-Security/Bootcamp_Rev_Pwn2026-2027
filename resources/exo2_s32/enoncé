@@ -1,0 +1,11 @@
+### Objective: Write an assembly program that swaps the contents of two memory locations using CPU registers.
+
+
+
+### Instructions
+
+1. Declare two 64-bit variables in the .data section:
+   - num1 initialized to 10; num2 initialized to 20.
+2. Load the value of num1 into RAX and num2 into RBX.
+3. Swap their values in memory using the registers.
+4. Terminate the program using the exit syscall.

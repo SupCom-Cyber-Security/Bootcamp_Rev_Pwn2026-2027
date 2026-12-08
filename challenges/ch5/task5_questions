@@ -1,0 +1,14 @@
+The attached assembly code loops forever. Try to modify (mov rax, 5) 
+to make it not loop. What hex value prevents the loop?
+
+
+solve: 
+in this challenge we need to make the program leave the loop
+
+notice : jnz loop 
+so our goal is the set rax to 10 (because of cmp rax, 10)
+
+so to do that we just need to change the first instruction:
+mov rax, 5 to mov rax,2
+
+flag : 0x2

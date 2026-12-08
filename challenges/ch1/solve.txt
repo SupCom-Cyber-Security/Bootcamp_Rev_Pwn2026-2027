@@ -1,0 +1,64 @@
+Q: disassemble the program with objdump and find the flag before the execution of the program
+
+solution:
+Use the following command to extract strings in the binary:
+    - objdump -sj .data task1
+
+```shell
+ objdump -sj .data task1
+
+task1:     file format elf64-x86-64
+
+Contents of section .data:
+ 402000 5343327b 30626a44 356d705f 69735f67  SC2{0bjD5mp_is_g
+ 402010 72333437 7d000000 0000c703 fedbca08  r347}...........
+ 402020 11f8fa12 eb080bcf d2160068 656c6c6f  ...........hello
+ 402030 20746865 72652021 00                  there !.
+
+ ```
+note that the flag address is: 0x402000
+
+
+
+Q: The program encodes the flag and stores it in the same address, analyse the binary dynamically and find the new encoded flag 
+
+solution:
+    
+    ```shell
+     gdb -q task1
+Reading symbols from task1...
+(No debugging symbols found in task1)
+(gdb) info func
+All defined functions:
+
+Non-debugging symbols:
+0x0000000000401000  _start
+0x000000000040102a  encode_flag
+0x0000000000401043  encode_loop
+(gdb) disas _start
+Dump of assembler code for function _start:
+   0x0000000000401000 <+0>:     call   0x40102a <encode_flag>
+   0x0000000000401005 <+5>:     mov    eax,0x1
+   0x000000000040100a <+10>:    mov    edi,0x1
+   0x000000000040100f <+15>:    movabs rsi,0x40202b
+   0x0000000000401019 <+25>:    mov    edx,0xe
+   0x000000000040101e <+30>:    syscall
+   0x0000000000401020 <+32>:    mov    eax,0x3c
+   0x0000000000401025 <+37>:    xor    rdi,rdi
+   0x0000000000401028 <+40>:    syscall
+End of assembler dump.
+
+```
+From the assembly code output we can see that the function encode_flag encodes our flag. 
+we also know that the new flag is stored in the same memory address. From the previous task we know that the flag address is 0x40200
+
+```shell
+ b *0x0000000000401005
+Breakpoint 1 at 0x401005
+(gdb) r
+Starting program: /home/zguir/sc2/bootcamp/problems/task1.0/task1
+Breakpoint 1, 0x0000000000401005 in _start ()
+(gdb) x/s 0x402000
+0x402000:       "SC2{i_like_goat_gdb!}"
+
+```

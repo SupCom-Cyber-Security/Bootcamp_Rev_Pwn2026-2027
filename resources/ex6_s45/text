@@ -1,0 +1,11 @@
+exo: 
+Write a NASM program that compares two numbers and determines whether they are equal.
+
+**Requirements**
+
+1. Declare two integers, `num1 = 10` and `num2 = 10`, in `.data`.
+2. Load both numbers into registers.    
+3. Compare the two registers using `cmp`.    
+4. If the numbers are equal, jump to a label called `equal`.    
+5. Otherwise, jump to a label called `not_equal`.    
+6. Store `1` in `result` if they are equal, or `0` otherwise.

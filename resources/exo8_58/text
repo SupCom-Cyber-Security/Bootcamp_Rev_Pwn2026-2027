@@ -1,0 +1,5 @@
+Write a NASM x86-64 program that prints Hello, World! to the terminal.
+Requirements:
+Declare the string in .data.
+Use the Linux write system call to print it.
+Exit using the exit system call.

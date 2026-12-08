@@ -1,0 +1,7 @@
+ exo4: 
+Write a NASM program that finds the largest number in an array of integers.
+Loads the first element into rax (assume it is the current maximum).
+Iterates through the remaining elements.
+Compares each element with the current maximum.
+If the current element is greater, updates the maximum.
+Stores the final maximum in a variable called result.
